@@ -13,5 +13,9 @@ struct BowlingVisionApp: App {
         WindowGroup {
             ContentView()
         }
+
+        ImmersiveSpace(id: "BowlingGame") {
+            ImmersiveBowlingView()
+        }
     }
 }
