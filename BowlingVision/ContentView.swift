@@ -11,7 +11,6 @@ import RealityKitContent
 
 struct ContentView: View {
     @State private var score = 0
-    @State private var pinsKnockedDown = 0
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @State private var immersiveSpaceIsShown = false
@@ -23,7 +22,7 @@ struct ContentView: View {
                 .font(.extraLargeTitle)
                 .fontWeight(.bold)
 
-            Text("Score: \(score) | Pins: \(pinsKnockedDown)/10")
+            Text("Score: \(score) | Pins: \(settings.pinsKnockedDown)/10")
                 .font(.title)
 
             // Ball Velocity Control
@@ -123,7 +122,7 @@ struct ContentView: View {
 
                 Button("Reset Score") {
                     score = 0
-                    pinsKnockedDown = 0
+                    settings.pinsKnockedDown = 0
                 }
                 .buttonStyle(.bordered)
             }

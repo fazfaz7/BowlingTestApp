@@ -13,6 +13,9 @@ struct ImmersiveBowlingView: View {
     @State private var ballEntity: Entity?
     @State private var settings = GameSettings.shared
     @State private var isBallInMotion = false
+    @State private var pinEntities: [Entity] = []
+    @State private var pinCheckTimer: Timer?
+    @State private var pinKnockedStates: [Bool] = Array(repeating: false, count: 10)
 
     var body: some View {
         RealityView { content in
@@ -144,15 +147,30 @@ struct ImmersiveBowlingView: View {
             (-0.45, -3.1), (-0.15, -3.1), (0.15, -3.1), (0.45, -3.1)
         ]
 
-        print("🎳 Creating 10 bowling pins...")
+        // Define unique colors for each pin
+        let pinColors: [UIColor] = [
+            .red,       // Pin 1
+            .blue,      // Pin 2
+            .green,     // Pin 3
+            .yellow,    // Pin 4
+            .purple,    // Pin 5
+            .orange,    // Pin 6
+            .systemPink,    // Pin 7
+            .cyan,      // Pin 8
+            .brown,     // Pin 9
+            .white      // Pin 10
+        ]
+
+        print("🎳 Creating 10 colored bowling pins...")
 
         for (index, position) in pinPositions.enumerated() {
             let pinHeight: Float = 0.4
             let pinRadius: Float = 0.08
 
+            // Create pin with unique color
             let pin = ModelEntity(
                 mesh: .generateCylinder(height: pinHeight, radius: pinRadius),
-                materials: [SimpleMaterial(color: .white, isMetallic: false)]
+                materials: [SimpleMaterial(color: pinColors[index], isMetallic: false)]
             )
             // Position pins standing on the ground (Y = height/2 so bottom touches ground at Y=0)
             pin.position = [position.x, pinHeight / 2 + 0.05, position.z]
@@ -168,11 +186,32 @@ struct ImmersiveBowlingView: View {
                 filter: .default
             )
 
+            // Add number label to pin
+            let numberText = "\(index + 1)"
+            let textMesh = MeshResource.generateText(
+                numberText,
+                extrusionDepth: 0.01,
+                font: .systemFont(ofSize: 0.1),
+                containerFrame: .zero,
+                alignment: .center,
+                lineBreakMode: .byWordWrapping
+            )
+
+            let textMaterial = SimpleMaterial(color: .black, isMetallic: false)
+            let textEntity = ModelEntity(mesh: textMesh, materials: [textMaterial])
+
+            // Position text on the front of the pin
+            textEntity.position = [0, 0, pinRadius + 0.005]  // Slightly in front
+            textEntity.scale = [1, 1, 1]
+
+            pin.addChild(textEntity)
+
             content.add(pin)
-            print("🟢 Pin \(index + 1)/10 added at [\(position.x), \(pinHeight / 2), \(position.z)]")
+            pinEntities.append(pin)  // Store reference for detection
+            print("🟢 Pin \(index + 1)/10 (\(pinColors[index])) added at [\(position.x), \(pinHeight / 2), \(position.z)]")
         }
 
-        print("🎳 All 10 pins created successfully!")
+        print("🎳 All 10 colored pins with numbers created successfully!")
     }
 
     private func throwBall(entity: Entity) {
@@ -183,6 +222,9 @@ struct ImmersiveBowlingView: View {
 
         // Mark ball as in motion to prevent position updates during throw
         isBallInMotion = true
+
+        // Start pin detection when ball is thrown
+        startPinDetection()
 
         let ballRadius: Float = 0.11
         // Reset to user-selected position from settings
@@ -206,11 +248,94 @@ struct ImmersiveBowlingView: View {
             print("🟡 Ball thrown! Velocity: \(velocity) (User set: \(userSpeed) m/s) from position: [\(entity.position.x), \(entity.position.y), \(entity.position.z)]")
         }
 
-        // Reset motion flag after 4 seconds so user can reposition the ball
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+        // Stop pin detection and return ball after 5 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak entity] in
+            stopPinDetection()
+
+            // Automatically return ball to starting position
+            if let ballEntity = entity {
+                returnBallToStart(ballEntity)
+            }
+
             isBallInMotion = false
-            print("✅ Ball ready to reposition")
+            print("✅ Ball returned to start position | Final pins down: \(settings.pinsKnockedDown)/10")
         }
+    }
+
+    private func returnBallToStart(_ ball: Entity) {
+        let ballRadius: Float = 0.11
+
+        // Reset position to user-selected starting point
+        ball.position = [settings.ballPositionX, ballRadius + 0.05, settings.ballPositionZ]
+
+        // Reset orientation to upright
+        ball.orientation = simd_quatf(angle: 0, axis: [0, 1, 0])
+
+        // Clear all velocity (stop any motion)
+        ball.components[PhysicsMotionComponent.self] = PhysicsMotionComponent(
+            linearVelocity: [0, 0, 0],
+            angularVelocity: [0, 0, 0]
+        )
+
+        print("🔵 Ball returned to position: [\(settings.ballPositionX), \(ballRadius + 0.05), \(settings.ballPositionZ)]")
+    }
+
+    // MARK: - Pin Detection
+
+    private func startPinDetection() {
+        print("🎯 Starting pin detection...")
+        // Reset pin states when starting new throw
+        pinKnockedStates = Array(repeating: false, count: 10)
+        settings.pinsKnockedDown = 0
+
+        pinCheckTimer?.invalidate()
+        pinCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+            self.checkPinStates()
+        }
+    }
+
+    private func stopPinDetection() {
+        print("🎯 Stopping pin detection")
+        pinCheckTimer?.invalidate()
+        pinCheckTimer = nil
+    }
+
+    private func checkPinStates() {
+        var newlyKnockedPins: [String] = []
+        var totalKnockedCount = 0
+
+        for (index, pin) in pinEntities.enumerated() {
+            let isKnocked = isPinKnockedDown(pin)
+
+            if isKnocked {
+                totalKnockedCount += 1
+                // Only log if this pin wasn't knocked before
+                if !pinKnockedStates[index] {
+                    newlyKnockedPins.append("Pin \(index + 1)")
+                    pinKnockedStates[index] = true
+                }
+            }
+        }
+
+        // Update total count
+        settings.pinsKnockedDown = totalKnockedCount
+
+        // Only print when NEW pins are knocked down
+        if !newlyKnockedPins.isEmpty {
+            print("🎳 Knocked down: \(newlyKnockedPins.joined(separator: ", ")) | Total: \(totalKnockedCount)/10")
+        }
+    }
+
+    private func isPinKnockedDown(_ pin: Entity) -> Bool {
+        // Get the pin's up vector (local Y-axis in world space)
+        let upVector = pin.transform.matrix.columns.1
+        let worldUp = SIMD3<Float>(0, 1, 0)
+
+        // Calculate dot product to determine angle from vertical
+        let dotProduct = dot(normalize(SIMD3(upVector.x, upVector.y, upVector.z)), worldUp)
+
+        // If dot product < cos(45°) ≈ 0.707, pin is tilted more than 45°
+        return dotProduct < 0.707
     }
 }
 
