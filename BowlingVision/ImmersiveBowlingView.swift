@@ -16,6 +16,7 @@ struct ImmersiveBowlingView: View {
     @State private var pinEntities: [Entity] = []
     @State private var pinCheckTimer: Timer?
     @State private var pinKnockedStates: [Bool] = Array(repeating: false, count: 10)
+    @State private var hudTextEntity: ModelEntity?
 
     var body: some View {
         RealityView { content in
@@ -129,9 +130,52 @@ struct ImmersiveBowlingView: View {
         // Create pins
         createPins(content: content)
 
+        // Create HUD display for pin count
+        createHUD(content: content)
+
         print("🟢 Total entities in scene: \(content.entities.count)")
 
         return ball
+    }
+
+    private func createHUD(content: RealityViewContent) {
+        // Create 3D text showing pin count
+        let textMesh = MeshResource.generateText(
+            "Pins: 0/10",
+            extrusionDepth: 0.02,
+            font: .systemFont(ofSize: 0.15, weight: .bold),
+            containerFrame: .zero,
+            alignment: .center,
+            lineBreakMode: .byWordWrapping
+        )
+
+        let textMaterial = SimpleMaterial(color: .white, isMetallic: false)
+        let textEntity = ModelEntity(mesh: textMesh, materials: [textMaterial])
+
+        // Position HUD at top center of view, close to user
+        textEntity.position = [0, 1.8, -1.0]  // Above eye level, 1m in front
+
+        hudTextEntity = textEntity
+        content.add(textEntity)
+        print("🟢 HUD display added at \(textEntity.position)")
+    }
+
+    private func updateHUD() {
+        guard let hudEntity = hudTextEntity else { return }
+
+        // Create updated text mesh
+        let updatedTextMesh = MeshResource.generateText(
+            "Pins: \(settings.pinsKnockedDown)/10",
+            extrusionDepth: 0.02,
+            font: .systemFont(ofSize: 0.15, weight: .bold),
+            containerFrame: .zero,
+            alignment: .center,
+            lineBreakMode: .byWordWrapping
+        )
+
+        let textMaterial = SimpleMaterial(color: .white, isMetallic: false)
+        hudEntity.model?.mesh = updatedTextMesh
+        hudEntity.model?.materials = [textMaterial]
     }
 
     private func createPins(content: RealityViewContent) {
@@ -288,6 +332,9 @@ struct ImmersiveBowlingView: View {
         pinKnockedStates = Array(repeating: false, count: 10)
         settings.pinsKnockedDown = 0
 
+        // Reset HUD display
+        updateHUD()
+
         pinCheckTimer?.invalidate()
         pinCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
             self.checkPinStates()
@@ -319,6 +366,9 @@ struct ImmersiveBowlingView: View {
 
         // Update total count
         settings.pinsKnockedDown = totalKnockedCount
+
+        // Update HUD display
+        updateHUD()
 
         // Only print when NEW pins are knocked down
         if !newlyKnockedPins.isEmpty {
