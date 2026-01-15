@@ -52,7 +52,7 @@ struct ImmersiveBowlingView: View {
     private func setupBowlingScene(content: RealityViewContent) -> Entity {
         print("🟢 Setting up immersive bowling scene...")
 
-        // Create LARGE test cubes to verify rendering
+        /* Create LARGE test cubes to verify rendering
         let redCube = ModelEntity(
             mesh: .generateBox(size: 0.3),
             materials: [SimpleMaterial(color: .red, isMetallic: false)]
@@ -77,6 +77,7 @@ struct ImmersiveBowlingView: View {
         content.add(yellowCube)
         print("🟢 Added YELLOW CUBE at \(yellowCube.position)")
 
+         */
         // Create ground plane to catch everything - smaller and visible
         let groundSize: Float = 5.0  // 5m x 5m floor
         let ground = ModelEntity(
@@ -104,7 +105,7 @@ struct ImmersiveBowlingView: View {
         print("🟢 Added bowling LANE at \(lane.position)")
 
         // Create bowling ball - positioned ABOVE the ground
-        let ballRadius: Float = 0.11
+        let ballRadius: Float = 0.20
         let ball = ModelEntity(
             mesh: .generateSphere(radius: ballRadius),
             materials: [SimpleMaterial(color: .blue, isMetallic: false)]
