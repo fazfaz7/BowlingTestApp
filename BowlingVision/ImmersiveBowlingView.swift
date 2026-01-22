@@ -95,17 +95,17 @@ struct ImmersiveBowlingView: View {
         content.add(ground)
         print("🟢 Added GROUND PLANE (5m x 5m) at \(ground.position)")
 
-        // Create visible bowling lane on top of the ground
+        // Create visible bowling lane on top of the ground (wider to accommodate all pins)
         let lane = ModelEntity(
-            mesh: .generateBox(width: 0.6, height: 0.02, depth: 2.5),
+            mesh: .generateBox(width: 1.2, height: 0.02, depth: 2.5),
             materials: [SimpleMaterial(color: .init(white: 0.9, alpha: 1.0), isMetallic: false)]
         )
         lane.position = [0, 0.02, -2.5]  // Just above ground
         content.add(lane)
-        print("🟢 Added bowling LANE at \(lane.position)")
+        print("🟢 Added bowling LANE (1.2m wide) at \(lane.position)")
 
         // Create bowling ball - positioned ABOVE the ground
-        let ballRadius: Float = 0.20
+        let ballRadius: Float = 0.15
         let ball = ModelEntity(
             mesh: .generateSphere(radius: ballRadius),
             materials: [SimpleMaterial(color: .blue, isMetallic: false)]
